@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Furniture Builder: see it in your room</title>
+<link rel="icon" href="data:,">   <!-- no icon: a browser then asks for none, which the app would not give out anyway -->
+<!-- What a phone opens to see a piece in the room (stage 3, "See it in your room": ../rules/stage-3-showcase.md).
+     The app writes three files next to this page when the button on its Showcase screen is pressed (../xr.py):
+       piece.glb    the piece built, as plain solids in plain colours, at its true size, with no film in it
+       build.glb    the same piece with the film of its building in it
+       piece.json   its title, its three sizes in millimetres, and when it was made
+     This page stands alone. It uses nothing else of the app, so it and those three files can be shared by
+     themselves, and they are: while "Share with my phone" is on in the app's panel, the app gives out this page and
+     the three files on port 8777, and nothing else (../xr.py). It stops at "Stop sharing", when the panel is closed,
+     and by itself after 30 minutes.
+     A phone on the same Wi-Fi opens it at this computer's address (http://). A phone on any other network, or one
+     that needs a secure address (https://), opens it through a tunnel that the person starts with a command of their
+     own: the app's panel shows both ways ("Same Wi-Fi", "Any network"). The app does not run that command.
+     The viewer is Google's open-source <model-viewer>, loaded from the same CDN as three.js. It hands a file to
+     the phone's own AR viewer: Quick Look on an iPhone, Scene Viewer or WebXR on Android. ar-scale="fixed" keeps the
+     piece at its true size. The line under the heading says which result the phone gave, so it can be reported back.
+
+     Two files, two viewers, two buttons, so that the room always gets the piece built:
+       "See it in your room"                  the first viewer, piece.glb. Whatever the page shows at that moment.
+       "See it being built in your room"      the second viewer, build.glb. Smaller, and only where the phone's AR
+                                              viewer can take the film.
+     Why: Google's page on Scene Viewer says it plays a file's first film, on a loop. With the film in the room's
+     file, the piece in the room might never stand built.
+     "Play the build" plays the film here on the page, in the second viewer. Nothing plays until it is pressed.
+     None of it has been tried on a phone. -->
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; font: 17px/1.4 system-ui, sans-serif; background: #f4f1ea; color: #222; }
+  body { display: flex; flex-direction: column; }
+  header { padding: 14px 16px 4px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { margin: 0; }
+  #say { padding: 8px 16px 12px; font-weight: 600; }
+  #needs, #filmsay { padding: 0 16px 10px; font-size: 14px; color: #555; }
+  #stage { flex: 1; position: relative; min-height: 300px; }
+  model-viewer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #e9e4d8; }
+  #build { visibility: hidden; }   /* it lies over the first viewer, and is seen once its file has loaded with the film in it */
+  #build.on { visibility: visible; }
+  #film { position: absolute; left: 16px; top: 12px; padding: 10px 14px; font: inherit; font-weight: 600; color: #1f5f4a; background: #fff; border: 1px solid #1f5f4a; border-radius: 12px; }
+  #room { position: absolute; left: 16px; right: 16px; bottom: 20px; display: flex; flex-direction: column; gap: 10px; }
+  #go { padding: 16px; font: inherit; font-weight: 700; color: #fff; background: #1f5f4a; border: 0; border-radius: 12px; }
+  #gobuild { padding: 10px; font: inherit; font-size: 15px; font-weight: 600; color: #1f5f4a; background: #fff; border: 1px solid #1f5f4a; border-radius: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Your piece, in your room</h1>
+  <p id="about">True size, in plain colours.</p>
+</header>
+<p id="say">Loading the piece…</p>
+<p id="needs" hidden></p>
+<p id="filmsay" hidden></p>
+<div id="stage">
+  <!-- The piece built, from piece.glb. This viewer is the only one "See it in your room" asks. -->
+  <model-viewer id="piece" alt="A piece of furniture, as plain solids"
+    ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" camera-controls touch-action="pan-y" shadow-intensity="1">
+    <span slot="ar-button"></span>   <!-- nothing in the viewer's own place for an AR button: the buttons are below -->
+  </model-viewer>
+  <!-- The same piece from build.glb, with the film. No quick-look among its ways into AR: the viewer makes an iPhone's
+       AR file on the phone, with a tool that writes no film, so there this viewer says it cannot open AR. -->
+  <model-viewer id="build" alt="A piece of furniture being built, as plain solids"
+    ar ar-modes="webxr scene-viewer" ar-scale="fixed" camera-controls touch-action="pan-y" shadow-intensity="1">
+    <span slot="ar-button"></span>
+  </model-viewer>
+  <button id="film" type="button" hidden>▶  Play the build</button>
+  <div id="room">
+    <button id="go" type="button" hidden>See it in your room</button>
+    <button id="gobuild" type="button" hidden>See it being built in your room</button>
+  </div>
+</div>
+<script type="module">
+  const by = (id) => document.getElementById(id);
+  const piece = by('piece'), build = by('build'), say = by('say'), film = by('film'), go = by('go'), goBuild = by('gobuild'), filmSay = by('filmsay'), needs = by('needs');
+  const tell = (text) => { say.textContent = text; };
+
+  // The secure address. This page is opened in one of two ways (the app's panel names them): on the same Wi-Fi, at
+  // an address that starts with http://, or on any network, at one that starts with https://. Google's page on
+  // Android's AR viewer (Scene Viewer) lists only https for loading a file. So on an address that is not secure the
+  // page says where the secure one is: where AR cannot open; and on an Android phone, where the viewer offers AR
+  // whatever the address is (read in its code, version 4.0.0), as what to do if the room does not open.
+  // It says no more than that: none of it has been tried on a phone.
+  const plain = location.protocol !== 'https:', android = /android/i.test(navigator.userAgent);
+  const SECURE = {
+    needs: 'An Android phone needs the secure address (https), which the app\'s panel gives under "Any network".',
+    ifNot: 'If the room does not open: an Android phone needs the secure address (https), which the app\'s panel gives under "Any network".',
+  };
+  let loaded = false, failed = false;   // the piece has loaded; a way into AR was tried and failed
+
+  // The film of the piece being built, which build.glb carries: its name, and the seconds the finished piece stands
+  // at its end. Both are the app's (FILM in ../js/xr.js), written again here because this page stands alone;
+  // the app's test tests/xr.test.js fails if they come apart.
+  const FILM = { name: 'Build', end: 3 };
+  function play() {
+    build.animationName = FILM.name;
+    build.play();
+    build.currentTime = 0;
+    film.textContent = '■  Stop';
+  }
+  // The film ends with the finished piece standing: a moment inside that stand shows the piece as built.
+  function stop() {
+    build.pause();
+    build.currentTime = build.duration - FILM.end / 2;
+    film.textContent = '▶  Play the build';
+  }
+  film.addEventListener('click', () => (build.paused ? play() : stop()));
+
+  // The room gets the piece built: this button asks the first viewer, whose file has no film in it.
+  go.addEventListener('click', () => piece.activateAR());
+  // The film in the room: from its first step, in the second viewer, whose file has the film.
+  goBuild.addEventListener('click', () => { play(); build.activateAR(); });
+
+  // What is said about the film, by what this phone can do.
+  const SAID = {
+    page: 'Play the build shows the piece going together, here on this page.',
+    room: 'Play the build shows the piece going together, here on this page. "See it being built in your room" opens the film in AR. That has not been tried on a phone yet: the film may play over and over by itself.',
+    pageOnly: 'Play the build shows the piece going together, here on this page only. On an iPhone or iPad the film cannot go into your room: the AR viewer there gets a file with no film in it. Not tried on a phone yet.',
+  };
+  // Which buttons this phone gets. The viewers say what they can open; the film's viewer was given no way into
+  // AR on an iPhone. So where the first can and the second cannot, the phone is one whose AR file has no film.
+  function show() {
+    const filmed = build.classList.contains('on');
+    go.hidden = !piece.canActivateAR;
+    goBuild.hidden = !(filmed && build.canActivateAR);
+    filmSay.hidden = !filmed;
+    filmSay.textContent = build.canActivateAR ? SAID.room : piece.canActivateAR ? SAID.pageOnly : SAID.page;
+    const cannot = !piece.canActivateAR || failed;
+    needs.hidden = !(loaded && plain && (cannot || android));
+    needs.textContent = cannot ? SECURE.needs : SECURE.ifNot;
+  }
+  // A viewer needs a moment after its file has loaded to learn what the phone can do.
+  piece.addEventListener('load', () => setTimeout(() => {
+    loaded = true;
+    show();
+    tell(piece.canActivateAR
+      ? 'Ready. Tap the green button, then point the phone at the floor.'
+      : 'Result B: the piece is loaded, but this browser cannot open AR. (On a computer that is normal.)');
+  }, 1000));
+  piece.addEventListener('error', () => tell('Result C: the piece did not load.'));
+  // A folder kept before the app wrote the film has no build.glb: then the second viewer stays unseen, and the
+  // page is the piece and its one button, as before.
+  build.addEventListener('load', () => {
+    if (!build.availableAnimations.includes(FILM.name)) return;
+    build.classList.add('on');
+    film.hidden = false;
+    setTimeout(show, 1000);
+  });
+  for (const viewer of [piece, build]) viewer.addEventListener('ar-status', (e) => {
+    if (e.detail.status === 'failed') { failed = true; tell('Result C: AR opened, but it failed.'); }
+    if (e.detail.status === 'session-started') tell('AR is open.');
+    // A way into AR that failed is no longer offered. A moment later: the viewer says that it failed before it has
+    // put that way aside (read in its code, version 4.0.0).
+    setTimeout(show);
+  });
+  setTimeout(() => { if (!customElements.get('model-viewer')) tell('The viewer did not load. Is the phone on the internet?'); }, 8000);
+
+  // Which piece this is: the app wrote it down next to the files. Asked for afresh each time, never from the phone's own copy.
+  fetch('piece.json', { cache: 'no-store' }).then((answer) => (answer.ok ? answer.json() : null)).catch(() => null).then((about) => {
+    if (!about || typeof about.title !== 'string') return tell('No piece here yet. In the app, on the Showcase screen, press "See it in your room".');
+    const made = new Date(about.made), when = isNaN(made) ? '' : ` Made ${made.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`;
+    by('title').textContent = about.title;
+    by('about').textContent = `${about.width_mm} wide, ${about.height_mm} high, ${about.depth_mm} deep (mm). True size, in plain colours: the wood grain and the tiles are not shown.${when}`;
+    piece.setAttribute('alt', `${about.title}, as plain solids in plain colours`);
+    build.setAttribute('alt', `${about.title} being built, as plain solids in plain colours`);
+    // The files are asked for under the time they were made, so a piece made again is never the phone's old copy of it.
+    // Digits only: on Android the viewer hands whatever follows the question mark on to the phone's AR viewer.
+    const kept = `?made=${String(about.made).replace(/\D/g, '')}`;
+    piece.setAttribute('src', `piece.glb${kept}`);
+    build.setAttribute('src', `build.glb${kept}`);
+  });
+</script>
+</body>
+</html>
