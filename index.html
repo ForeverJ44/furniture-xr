@@ -7,7 +7,9 @@
 <link rel="icon" href="data:,">   <!-- no icon: a browser then asks for none, which the app would not give out anyway -->
 <!-- What a phone opens to see a piece in the room (stage 3, "See it in your room": ../rules/stage-3-showcase.md).
      The app writes three files next to this page when the button on its Showcase screen is pressed (../xr.py):
-       piece.glb    the piece built, as plain solids in plain colours, at its true size, with no film in it
+       piece.glb    the piece built, at its true size, with no film in it. Its look is in it as pictures the app
+                    painted (the wood, the paint, the tiles); or, where the app could not paint them, each part
+                    has one plain colour. The line under the heading says which, read from the file itself.
        build.glb    the same piece with the film of its building in it
        piece.json   its title, its three sizes in millimetres, and when it was made
      This page stands alone. It uses nothing else of the app, so it and those three files can be shared by
@@ -51,20 +53,20 @@
 <body>
 <header>
   <h1 id="title">Your piece, in your room</h1>
-  <p id="about">True size, in plain colours.</p>
+  <p id="about">True size.</p>
 </header>
 <p id="say">Loading the piece…</p>
 <p id="needs" hidden></p>
 <p id="filmsay" hidden></p>
 <div id="stage">
   <!-- The piece built, from piece.glb. This viewer is the only one "See it in your room" asks. -->
-  <model-viewer id="piece" alt="A piece of furniture, as plain solids"
+  <model-viewer id="piece" alt="A piece of furniture, at its true size"
     ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" camera-controls touch-action="pan-y" shadow-intensity="1">
     <span slot="ar-button"></span>   <!-- nothing in the viewer's own place for an AR button: the buttons are below -->
   </model-viewer>
   <!-- The same piece from build.glb, with the film. No quick-look among its ways into AR: the viewer makes an iPhone's
        AR file on the phone, with a tool that writes no film, so there this viewer says it cannot open AR. -->
-  <model-viewer id="build" alt="A piece of furniture being built, as plain solids"
+  <model-viewer id="build" alt="A piece of furniture being built, at its true size"
     ar ar-modes="webxr scene-viewer" ar-scale="fixed" camera-controls touch-action="pan-y" shadow-intensity="1">
     <span slot="ar-button"></span>
   </model-viewer>
@@ -133,9 +135,19 @@
     needs.hidden = !(loaded && plain && (cannot || android));
     needs.textContent = cannot ? SECURE.needs : SECURE.ifNot;
   }
+  // What the file carries of the look: pictures the app painted (the wood, the paint, the tiles), or one plain
+  // colour for each part. It is read from the file itself, so the line is true whichever file is here.
+  const LOOK = {
+    pictures: 'True size, in its material: the wood, the paint and the tiles are pictures, lit by your phone.',
+    plain: 'True size, in plain colours: the wood grain and the tiles are not shown.',
+  };
+  const pictured = () => { try { return piece.model.materials.some((material) => material.pbrMetallicRoughness?.baseColorTexture?.texture); } catch { return false; } };
+  let sizes = '', when = '';   // what piece.json says, once it has been read
+  const describe = () => { if (sizes) by('about').textContent = `${sizes} ${loaded ? (pictured() ? LOOK.pictures : LOOK.plain) : 'True size.'}${when}`; };
   // A viewer needs a moment after its file has loaded to learn what the phone can do.
   piece.addEventListener('load', () => setTimeout(() => {
     loaded = true;
+    describe();
     show();
     tell(piece.canActivateAR
       ? 'Ready. Tap the green button, then point the phone at the floor.'
@@ -162,11 +174,13 @@
   // Which piece this is: the app wrote it down next to the files. Asked for afresh each time, never from the phone's own copy.
   fetch('piece.json', { cache: 'no-store' }).then((answer) => (answer.ok ? answer.json() : null)).catch(() => null).then((about) => {
     if (!about || typeof about.title !== 'string') return tell('No piece here yet. In the app, on the Showcase screen, press "See it in your room".');
-    const made = new Date(about.made), when = isNaN(made) ? '' : ` Made ${made.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`;
+    const made = new Date(about.made);
+    when = isNaN(made) ? '' : ` Made ${made.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`;
+    sizes = `${about.width_mm} wide, ${about.height_mm} high, ${about.depth_mm} deep (mm).`;
     by('title').textContent = about.title;
-    by('about').textContent = `${about.width_mm} wide, ${about.height_mm} high, ${about.depth_mm} deep (mm). True size, in plain colours: the wood grain and the tiles are not shown.${when}`;
-    piece.setAttribute('alt', `${about.title}, as plain solids in plain colours`);
-    build.setAttribute('alt', `${about.title} being built, as plain solids in plain colours`);
+    describe();
+    piece.setAttribute('alt', `${about.title}, at its true size`);
+    build.setAttribute('alt', `${about.title} being built, at its true size`);
     // The files are asked for under the time they were made, so a piece made again is never the phone's old copy of it.
     // Digits only: on Android the viewer hands whatever follows the question mark on to the phone's AR viewer.
     const kept = `?made=${String(about.made).replace(/\D/g, '')}`;
