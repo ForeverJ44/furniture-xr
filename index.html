@@ -9,8 +9,9 @@
      The app writes three files next to this page when the button on its Showcase screen is pressed (../xr.py):
        piece.glb    the piece built, at its true size, with no film in it. Its look is in it as pictures the app
                     painted (the wood, the paint, the tiles); or, where the app could not paint them, each part
-                    has one plain colour. The line under the heading says which, read from the file itself.
+                    has one plain colour. "About this view" says which, read from the file itself.
        build.glb    the same piece with the film of its building in it
+       piece.usdz, build.usdz   the same two as an iPhone's AR viewer takes them, where the app could make them
        piece.json   its title, its three sizes in millimetres, and when it was made
      This page stands alone. It uses nothing else of the app, so it and those three files can be shared by
      themselves, and they are: while "Share with my phone" is on in the app's panel, the app gives out this page and
@@ -21,7 +22,7 @@
      own: the app's panel shows both ways ("Same Wi-Fi", "Any network"). The app does not run that command.
      The viewer is Google's open-source <model-viewer>, loaded from the same CDN as three.js. It hands a file to
      the phone's own AR viewer: Quick Look on an iPhone, Scene Viewer or WebXR on Android. ar-scale="fixed" keeps the
-     piece at its true size. The line under the heading says which result the phone gave, so it can be reported back.
+     piece at its true size. The line over the buttons says what the phone can do.
 
      Two files, two viewers, two buttons, so that the room always gets the piece built:
        "See it in your room"                  the first viewer, piece.glb. Whatever the page shows at that moment.
@@ -30,52 +31,113 @@
      Why: Google's page on Scene Viewer says it plays a file's first film, on a loop. With the film in the room's
      file, the piece in the room might never stand built.
      "Play the build" plays the film here on the page, in the second viewer. Nothing plays until it is pressed.
-     None of it has been tried on a phone. -->
+
+     An iPhone (26 December 2026). No website can have an AR view of its own there: a link to a USDZ file opens Apple's
+     viewer, Quick Look, and that is where the piece stands. In it one finger moves the piece and two turn it. Apple lets a
+     page add one button to it: "Place again". It closes the view and tells this page, which opens it afresh, so the phone
+     looks for the floor again. The film has no such button: nothing lies over the picture then, for who wants to film it.
+
+     This page can hold more than one piece: `?piece=<name>` takes the files from the folder of that name beside it. -->
 <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
 <style>
-  html, body { margin: 0; height: 100%; font: 17px/1.4 system-ui, sans-serif; background: #f4f1ea; color: #222; }
-  body { display: flex; flex-direction: column; }
-  header { padding: 14px 16px 4px; }
-  h1 { font-size: 20px; margin: 0 0 4px; }
-  p { margin: 0; }
-  #say { padding: 8px 16px 12px; font-weight: 600; }
-  #needs, #filmsay { padding: 0 16px 10px; font-size: 14px; color: #555; }
-  #stage { flex: 1; position: relative; min-height: 300px; }
-  model-viewer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #e9e4d8; }
+  /* Two open typefaces (SIL Open Font License). Without them the page uses the phone's own. */
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 200 800; font-display: swap; src: url("https://cdn.jsdelivr.net/npm/@fontsource-variable/bricolage-grotesque@5/files/bricolage-grotesque-latin-wght-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Figtree"; font-weight: 300 900; font-display: swap; src: url("https://cdn.jsdelivr.net/npm/@fontsource-variable/figtree@5/files/figtree-latin-wght-normal.woff2") format("woff2"); }
+  :root { --ink: #23221f; --soft: #6f675b; --accent: #f5c518; --paper: #fffaf0; --head: "Bricolage Grotesque", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { background: #f6ecdc; color: var(--ink); font: 16px/1.45 "Figtree", system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+  p, h1 { margin: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
+  /* The room the piece stands in: a cream wall over sage, and a warm floor. The same home as on the app's Showcase screen. */
+  #stage { position: relative; height: min(60vh, 620px); min-height: 330px; overflow: hidden;
+    background: linear-gradient(180deg, #f3e8d6 0, #efe2cd 38%, #fbf6ea 38%, #fbf6ea 38.8%, #b3c0a3 38.8%, #a5b395 66%, #fbf6ea 66%, #fbf6ea 68.4%, #d59a78 68.4%, #c9805c 100%); }
+  /* window light on the wall */
+  #stage::before { content: ""; position: absolute; left: 8%; top: 5%; width: 52%; height: 58%; transform: skew(-13deg, 6deg); filter: blur(5px); opacity: .5;
+    background: linear-gradient(90deg, transparent 31%, #efe2cd00 31%) , repeating-linear-gradient(90deg, #fff3cf 0 30%, transparent 30% 34%), linear-gradient(#0000, #0000);
+    -webkit-mask: repeating-linear-gradient(180deg, #000 0 30%, transparent 30% 35%); mask: repeating-linear-gradient(180deg, #000 0 30%, transparent 30% 35%); }
+  .mark { position: absolute; z-index: 3; left: 18px; top: 16px; display: flex; align-items: center; gap: 8px; font-family: var(--head); font-weight: 700; font-size: 15px; }
+  .mark svg { width: 22px; height: 22px; }
+  model-viewer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: transparent; --poster-color: transparent; --progress-bar-color: var(--accent); }
   #build { visibility: hidden; }   /* it lies over the first viewer, and is seen once its file has loaded with the film in it */
   #build.on { visibility: visible; }
-  #film { position: absolute; left: 16px; top: 12px; padding: 10px 14px; font: inherit; font-weight: 600; color: #1f5f4a; background: #fff; border: 1px solid #1f5f4a; border-radius: 12px; }
-  #room { position: absolute; left: 16px; right: 16px; bottom: 20px; display: flex; flex-direction: column; gap: 10px; }
-  #go { padding: 16px; font: inherit; font-weight: 700; color: #fff; background: #1f5f4a; border: 0; border-radius: 12px; }
-  #gobuild { padding: 10px; font: inherit; font-size: 15px; font-weight: 600; color: #1f5f4a; background: #fff; border: 1px solid #1f5f4a; border-radius: 12px; }
+  body.filmed #piece { visibility: hidden; }   /* the two are see-through: one at a time */
+  #film { position: absolute; z-index: 3; right: 16px; bottom: 44px; padding: 10px 16px; font-size: 14.5px; font-weight: 600; background: rgba(255, 250, 240, .92); border: 0; border-radius: 999px; box-shadow: 0 6px 18px -8px rgba(60, 40, 20, .5); }
+  /* What to know and what to press, on one sheet of paper. */
+  .card { position: relative; z-index: 4; max-width: 560px; margin: -26px auto 0; padding: 22px 20px 30px; border-radius: 28px 28px 0 0; background: var(--paper); box-shadow: 0 -10px 34px -20px rgba(60, 40, 20, .45); }
+  h1 { font-family: var(--head); font-size: 27px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; text-wrap: balance; }
+  .sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+  .sizes li { padding: 8px 12px 9px; border-radius: 14px; background: #f3e8d6; font-size: 12.5px; line-height: 1.25; color: var(--soft); font-variant-numeric: tabular-nums; }
+  .sizes b { display: block; font-size: 16px; font-weight: 700; color: var(--ink); }
+  #say { margin: 14px 0 12px; font-size: 15px; color: var(--soft); }
+  #room { display: flex; flex-direction: column; gap: 9px; }
+  #go { padding: 17px; font-size: 17px; font-weight: 700; background: var(--accent); border: 0; border-radius: 18px; box-shadow: 0 10px 22px -12px rgba(160, 120, 0, .9); }
+  #go:active, #gobuild:active, #film:active { transform: scale(.985); }
+  #gobuild { padding: 13px; font-size: 15px; font-weight: 600; background: none; border: 1.5px solid rgba(35, 34, 31, .2); border-radius: 18px; }
+  /* Three small pictures: how to put it down, move it and turn it. */
+  .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin: 20px 0 0; padding: 0; list-style: none; }
+  .how li { padding: 12px 8px 11px; border-radius: 18px; background: #f8efe0; text-align: center; font-size: 13px; line-height: 1.3; }
+  .how svg { display: block; width: 100%; max-width: 92px; margin: 0 auto 7px; overflow: visible; }
+  .how b { display: block; font-family: var(--head); font-size: 15px; }
+  .how.four { grid-template-columns: repeat(2, 1fr); }
+  .again { margin: 12px 2px 0; font-size: 13.5px; color: var(--soft); }
+  #needs { margin: 14px 0 0; padding: 11px 14px; border-radius: 14px; background: #fdf0c4; font-size: 14px; }
+  details { margin: 18px 2px 0; font-size: 13.5px; color: var(--soft); }
+  summary { font-weight: 600; color: var(--ink); cursor: pointer; }
+  details p { margin-top: 8px; }
+  .finger { animation: slide 2.6s ease-in-out infinite; }
+  .spin { transform-origin: 46px 34px; animation: spin 3.2s ease-in-out infinite; }
+  .sweep { animation: sweep 2.8s ease-in-out infinite; transform-origin: 46px 56px; }
+  @keyframes slide { 0%, 100% { transform: translateX(-13px); } 50% { transform: translateX(13px); } }
+  @keyframes spin { 0%, 100% { transform: rotate(-26deg); } 50% { transform: rotate(26deg); } }
+  @keyframes sweep { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+  @media (prefers-reduced-motion: reduce) { .finger, .spin, .sweep { animation: none; } }
+  @media (min-width: 900px) {   /* a computer: the room on the left, the paper beside it */
+    body { display: grid; grid-template-columns: 1fr 420px; height: 100vh; }
+    #stage { height: 100vh; max-height: none; }
+    .card { margin: 0; padding: 40px 30px; border-radius: 0; overflow: auto; box-shadow: none; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1 id="title">Your piece, in your room</h1>
-  <p id="about">True size.</p>
-</header>
-<p id="say">Loading the piece…</p>
-<p id="needs" hidden></p>
-<p id="filmsay" hidden></p>
 <div id="stage">
+  <div class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5" fill="#fff" stroke="currentColor" stroke-width="1.6"/><path d="M12 3.5v13M3.5 16.5h17" stroke="currentColor" stroke-width="1.6"/></svg>Furniture Builder</div>
   <!-- The piece built, from piece.glb. This viewer is the only one "See it in your room" asks. -->
   <model-viewer id="piece" alt="A piece of furniture, at its true size"
-    ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" camera-controls touch-action="pan-y" shadow-intensity="1">
+    ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" camera-controls touch-action="pan-y" shadow-intensity="1.1" shadow-softness="0.8" camera-orbit="28deg 76deg 112%" interaction-prompt="none">
     <span slot="ar-button"></span>   <!-- nothing in the viewer's own place for an AR button: the buttons are below -->
   </model-viewer>
   <!-- The same piece from build.glb, with the film. No quick-look among its ways into AR: the viewer makes an iPhone's
        AR file on the phone, with a tool that writes no film, so there this viewer says it cannot open AR. -->
   <model-viewer id="build" alt="A piece of furniture being built, at its true size"
-    ar ar-modes="webxr scene-viewer" ar-scale="fixed" camera-controls touch-action="pan-y" shadow-intensity="1">
+    ar ar-modes="webxr scene-viewer" ar-scale="fixed" camera-controls touch-action="pan-y" shadow-intensity="1.1" shadow-softness="0.8" camera-orbit="28deg 76deg 112%" interaction-prompt="none">
     <span slot="ar-button"></span>
   </model-viewer>
   <button id="film" type="button" hidden>▶  Play the build</button>
+</div>
+<main class="card">
+  <h1 id="title">Your piece, in your room</h1>
+  <ul class="sizes" id="sizes" hidden></ul>
+  <p id="say" aria-live="polite">Loading the piece…</p>
   <div id="room">
     <button id="go" type="button" hidden>See it in your room</button>
     <button id="gobuild" type="button" hidden>See it being built in your room</button>
   </div>
-</div>
+  <p id="needs" hidden></p>
+  <!-- Drawn here, so the page stands alone. The moves are those of the phone's own AR viewer. -->
+  <ul class="how">
+    <li><svg viewBox="0 0 92 68" aria-hidden="true"><path d="M8 58 46 44l38 14-38 9z" fill="#d59a78"/><g class="sweep"><path d="M46 28 26 57l20 7 20-7z" fill="#f5c518" opacity=".4"/><rect x="35" y="3" width="22" height="36" rx="5" fill="#23221f"/><rect x="38" y="7" width="16" height="27" rx="2" fill="#a9b79a"/><path d="M42 27v-9h8v9" fill="none" stroke="#fffaf0" stroke-width="2.4" stroke-linejoin="round"/></g></svg><b>Point</b>at the floor, and move slowly</li>
+    <li><svg viewBox="0 0 92 68" aria-hidden="true"><path d="M8 54 46 42l38 12-38 12z" fill="#d59a78"/><g class="finger"><path d="M31 33h30v19H31z" fill="#c39057"/><path d="m31 33 6-6h30l-6 6z" fill="#e2b985"/><path d="m61 33 6-6v19l-6 6z" fill="#9d6f3f"/><circle cx="46" cy="42" r="9" fill="#fffaf0" opacity=".55"/><circle cx="46" cy="42" r="5" fill="#fffaf0"/></g><path d="m12 40-6 5 6 5M80 40l6 5-6 5" fill="none" stroke="#23221f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Drag</b>it anywhere, with one finger</li>
+    <li><svg viewBox="0 0 92 68" aria-hidden="true"><ellipse cx="46" cy="52" rx="36" ry="12" fill="#d59a78"/><g class="spin"><rect x="31" y="21" width="30" height="26" rx="2" fill="#c39057"/><path d="M46 21v26M31 34h30" stroke="#9d6f3f" stroke-width="1.6"/><circle cx="27" cy="50" r="5" fill="#fffaf0"/><circle cx="65" cy="18" r="5" fill="#fffaf0"/></g><path d="M74 24a30 30 0 0 1 3 20m0 0 4-6m-4 6-6-3" fill="none" stroke="#23221f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Turn</b>it, by twisting two fingers</li>
+    <li id="redo" hidden><svg viewBox="0 0 92 68" aria-hidden="true"><path d="M8 54 46 42l38 12-38 12z" fill="#d59a78"/><path d="M31 33h30v19H31z" fill="#c39057" opacity=".45"/><path d="m31 33 6-6h30l-6 6z" fill="#e2b985" opacity=".45"/><path d="m61 33 6-6v19l-6 6z" fill="#9d6f3f" opacity=".45"/><path d="M62 22a18 18 0 1 0 3 12m0 0-6-4m6 4 5-6" fill="none" stroke="#23221f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Place again</b>with the button in AR</li>
+  </ul>
+  <p class="again" id="again">Another room? Close AR and tap the yellow button again: the phone looks for the floor afresh.</p>
+  <details><summary>About this view</summary>
+    <p id="about">True size.</p>
+    <p id="filmsay" hidden></p>
+  </details>
+</main>
 <script type="module">
   const by = (id) => document.getElementById(id);
   const piece = by('piece'), build = by('build'), say = by('say'), film = by('film'), go = by('go'), goBuild = by('gobuild'), filmSay = by('filmsay'), needs = by('needs');
@@ -89,10 +151,42 @@
   // It says no more than that: none of it has been tried on a phone.
   const plain = location.protocol !== 'https:', android = /android/i.test(navigator.userAgent);
   const SECURE = {
-    needs: 'An Android phone needs the secure address (https), which the app\'s panel gives under "Any network".',
-    ifNot: 'If the room does not open: an Android phone needs the secure address (https), which the app\'s panel gives under "Any network".',
+    needs: 'An Android phone needs the secure address (https), which the app\'s panel gives under "Not working?".',
+    ifNot: 'If the room does not open: an Android phone needs the secure address (https), which the app\'s panel gives under "Not working?".',
   };
   let loaded = false, failed = false;   // the piece has loaded; a way into AR was tried and failed
+
+  // An iPhone: a link that opens its AR viewer. The phone says itself whether it knows such links ("ar"). The two links are
+  // never seen: the buttons press them. `quick` is null on every other phone, and for a piece with no files for an iPhone:
+  // then the viewer above finds the way into AR, as it does on Android.
+  const opensUSDZ = document.createElement('a').relList?.supports?.('ar') === true;
+  let quick = null;
+  async function iphoneLinks(folder, kept, about) {
+    const link = async (file, more = '') => {
+      // On an address that is not secure the file is fetched first and opened from the phone itself.
+      const from = plain ? URL.createObjectURL(new Blob([await (await fetch(`${folder}${file}${kept}`)).arrayBuffer()], { type: 'model/vnd.usdz+zip' })) : `${folder}${file}${kept}`;
+      const a = document.createElement('a');
+      a.rel = 'ar';
+      a.href = `${from}#allowsContentScaling=0${more}`;   // true size: two fingers turn it and never make it bigger
+      a.append(document.createElement('img'));   // the phone takes a link for one of these only with a picture in it
+      a.hidden = true;
+      document.body.append(a);
+      return a;
+    };
+    const first = about.title.split(/\s+(?:with|for|and|in|on)\s+/i)[0].trim() || about.title, short = first.length > 26 ? first.slice(0, 26).replace(/\s+\S*$/, '') : first;   // "Hall bench with shoe shelves ..." is "Hall bench" on the small strip in AR
+    const [room, film] = await Promise.all([
+      link('piece.usdz', `&callToAction=${encodeURIComponent('Place again')}&checkoutTitle=${encodeURIComponent(short)}&checkoutSubtitle=${encodeURIComponent(`${about.width_mm} × ${about.height_mm} × ${about.depth_mm} mm`)}`),
+      link('build.usdz'),
+    ]);
+    // "Place again" was pressed: the phone closes AR and tells the link. A moment later it is opened afresh.
+    room.addEventListener('message', (e) => {
+      if (e.data !== '_apple_ar_quicklook_button_tapped') return;
+      go.textContent = 'Place it again';
+      tell('Point at the floor, where you want it now.');
+      setTimeout(() => room.click(), 700);
+    });
+    quick = { room, film };
+  }
 
   // The film of the piece being built, which build.glb carries: its name, and the seconds the finished piece stands
   // at its end. Both are the app's (FILM in ../js/xr.js), written again here because this page stands alone;
@@ -113,25 +207,29 @@
   film.addEventListener('click', () => (build.paused ? play() : stop()));
 
   // The room gets the piece built: this button asks the first viewer, whose file has no film in it.
-  go.addEventListener('click', () => piece.activateAR());
+  go.addEventListener('click', () => (quick ? quick.room.click() : piece.activateAR()));
   // The film in the room: from its first step, in the second viewer, whose file has the film.
-  goBuild.addEventListener('click', () => { play(); build.activateAR(); });
+  goBuild.addEventListener('click', () => { if (quick) return quick.film.click(); play(); build.activateAR(); });
 
   // What is said about the film, by what this phone can do.
   const SAID = {
     page: 'Play the build shows the piece going together, here on this page.',
     room: 'Play the build shows the piece going together, here on this page. "See it being built in your room" opens the film in AR. That has not been tried on a phone yet: the film may play over and over by itself.',
+    iphone: 'Play the build shows the piece going together, here on this page. "See it being built in your room" opens the film in AR: it starts by itself, and then the piece stands for a while.',
     pageOnly: 'Play the build shows the piece going together, here on this page only. On an iPhone or iPad the film cannot go into your room: the AR viewer there gets a file with no film in it. Not tried on a phone yet.',
   };
   // Which buttons this phone gets. The viewers say what they can open; the film's viewer was given no way into
   // AR on an iPhone. So where the first can and the second cannot, the phone is one whose AR file has no film.
   function show() {
     const filmed = build.classList.contains('on');
-    go.hidden = !piece.canActivateAR;
-    goBuild.hidden = !(filmed && build.canActivateAR);
+    go.hidden = !(quick || piece.canActivateAR);
+    goBuild.hidden = !(quick || (filmed && build.canActivateAR));
+    by('redo').hidden = !quick;
+    by('again').hidden = !!quick;
+    document.querySelector('.how').classList.toggle('four', !!quick);
     filmSay.hidden = !filmed;
-    filmSay.textContent = build.canActivateAR ? SAID.room : piece.canActivateAR ? SAID.pageOnly : SAID.page;
-    const cannot = !piece.canActivateAR || failed;
+    filmSay.textContent = quick ? SAID.iphone : build.canActivateAR ? SAID.room : piece.canActivateAR ? SAID.pageOnly : SAID.page;
+    const cannot = !(quick || piece.canActivateAR) || failed;
     needs.hidden = !(loaded && plain && (cannot || android));
     needs.textContent = cannot ? SECURE.needs : SECURE.ifNot;
   }
@@ -149,21 +247,22 @@
     loaded = true;
     describe();
     show();
-    tell(piece.canActivateAR
-      ? 'Ready. Tap the green button, then point the phone at the floor.'
-      : 'Result B: the piece is loaded, but this browser cannot open AR. (On a computer that is normal.)');
+    tell(quick || piece.canActivateAR
+      ? 'It stands at its true size. Tap the yellow button to put it in your room.'
+      : 'This browser cannot open AR. (On a computer that is normal: open this page on your phone.) Drag the piece to look around it.');
   }, 1000));
-  piece.addEventListener('error', () => tell('Result C: the piece did not load.'));
+  piece.addEventListener('error', () => tell('The piece did not load. Try the page again.'));
   // A folder kept before the app wrote the film has no build.glb: then the second viewer stays unseen, and the
   // page is the piece and its one button, as before.
   build.addEventListener('load', () => {
     if (!build.availableAnimations.includes(FILM.name)) return;
     build.classList.add('on');
+    document.body.classList.add('filmed');
     film.hidden = false;
     setTimeout(show, 1000);
   });
   for (const viewer of [piece, build]) viewer.addEventListener('ar-status', (e) => {
-    if (e.detail.status === 'failed') { failed = true; tell('Result C: AR opened, but it failed.'); }
+    if (e.detail.status === 'failed') { failed = true; tell('AR opened, but it failed. Try once more, with more light on the floor.'); }
     if (e.detail.status === 'session-started') tell('AR is open.');
     // A way into AR that failed is no longer offered. A moment later: the viewer says that it failed before it has
     // put that way aside (read in its code, version 4.0.0).
@@ -172,20 +271,24 @@
   setTimeout(() => { if (!customElements.get('model-viewer')) tell('The viewer did not load. Is the phone on the internet?'); }, 8000);
 
   // Which piece this is: the app wrote it down next to the files. Asked for afresh each time, never from the phone's own copy.
-  fetch('piece.json', { cache: 'no-store' }).then((answer) => (answer.ok ? answer.json() : null)).catch(() => null).then((about) => {
+  const asked = new URLSearchParams(location.search).get('piece') || '', folder = /^[a-z0-9-]{1,40}$/.test(asked) ? `${asked}/` : '';
+  fetch(`${folder}piece.json`, { cache: 'no-store' }).then((answer) => (answer.ok ? answer.json() : null)).catch(() => null).then((about) => {
     if (!about || typeof about.title !== 'string') return tell('No piece here yet. In the app, on the Showcase screen, press "See it in your room".');
     const made = new Date(about.made);
     when = isNaN(made) ? '' : ` Made ${made.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`;
     sizes = `${about.width_mm} wide, ${about.height_mm} high, ${about.depth_mm} deep (mm).`;
     by('title').textContent = about.title;
+    by('sizes').replaceChildren(...[['Wide', about.width_mm], ['High', about.height_mm], ['Deep', about.depth_mm]].map(([word, mm]) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = `${mm} mm`; li.append(`${word} `, b); return li; }));
+    by('sizes').hidden = false;
     describe();
     piece.setAttribute('alt', `${about.title}, at its true size`);
     build.setAttribute('alt', `${about.title} being built, at its true size`);
     // The files are asked for under the time they were made, so a piece made again is never the phone's old copy of it.
     // Digits only: on Android the viewer hands whatever follows the question mark on to the phone's AR viewer.
     const kept = `?made=${String(about.made).replace(/\D/g, '')}`;
-    piece.setAttribute('src', `piece.glb${kept}`);
-    build.setAttribute('src', `build.glb${kept}`);
+    piece.setAttribute('src', `${folder}piece.glb${kept}`);
+    build.setAttribute('src', `${folder}build.glb${kept}`);
+    if (opensUSDZ && about.iphone === true) iphoneLinks(folder, kept, about).then(() => { if (loaded) show(); }, () => {});
   });
 </script>
 </body>
